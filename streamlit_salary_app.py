@@ -14,7 +14,7 @@ import seaborn as sns
 import time
 
 # Page configuration
-st.set_page_config(page_title="Salary Predictor AI", page_icon="💼", layout="wide")
+st.set_page_config(page_title="Employee Income Classification", page_icon="💼", layout="wide")
 
 # Custom CSS styling
 st.markdown("""
@@ -27,11 +27,11 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # Title and intro
-st.title("💼 AI-Powered Employee Salary Prediction")
+st.title("💼 Employee Income Classification")
 st.markdown("""
-    Welcome to the **Salary Predictor** app! 🎯
+    Welcome to the **Employee Income Classification** app! 🎯
 
-    This tool predicts whether an employee earns **more or less than ₹50K** based on various features like age, education, and occupation.
+    This tool classifies whether recorded annual income is **at or below $50K** or **above $50K**, using features such as age, education, and occupation.
 """)
 
 # Upload custom dataset
@@ -84,11 +84,16 @@ st.sidebar.title("🔍 Enter Employee Details")
 def user_input():
     user_data = {}
     for col in feature_names:
-        if df[col].dtype in ['int64', 'float64']:
-            user_data[col] = st.sidebar.slider(f"{col}", float(df[col].min()), float(df[col].max()), float(df[col].mean()))
-        else:
-            options = sorted(df[col].unique())
+        if col in label_encoders:
+            options = list(label_encoders[col].classes_)
             user_data[col] = st.sidebar.selectbox(f"{col}", options)
+        else:
+            minimum = float(df[col].min())
+            maximum = float(df[col].max())
+            default = float(df[col].mean())
+            user_data[col] = st.sidebar.slider(
+                f"{col}", minimum, maximum, default
+            )
     return pd.DataFrame([user_data])
 
 input_df = user_input()
@@ -114,8 +119,8 @@ if st.button("🧠 Predict Salary Range"):
     with st.spinner('Running prediction model...'):
         time.sleep(1.5)
         prediction = selected_model.predict(input_scaled)[0]
-        label = "> ₹50K" if prediction == 1 else "≤ ₹50K"
-        st.success(f"✅ Predicted Salary Range using **{selected_model_name}**: **{label}**")
+        label = label_encoders["income"].inverse_transform([prediction])[0]
+        st.success(f"✅ Predicted income class using **{selected_model_name}**: **{label}**")
         input_df['Prediction'] = label
         input_df['Model Used'] = selected_model_name
         prediction_history.append(input_df)
@@ -160,7 +165,7 @@ with st.expander("📊 Employee Salary Distribution Charts"):
     with col2:
         pie_data = df['income'].value_counts()
         fig2, ax2 = plt.subplots()
-        ax2.pie(pie_data, labels=["> ₹50K" if lbl == 1 else "≤ ₹50K" for lbl in pie_data.index], autopct='%1.1f%%', colors=sns.color_palette("Set2"))
+        ax2.pie(pie_data, labels=[label_encoders["income"].inverse_transform([lbl])[0] for lbl in pie_data.index], autopct='%1.1f%%', colors=sns.color_palette("Set2"))
         ax2.set_title("Income Distribution Pie Chart")
         st.pyplot(fig2)
 
